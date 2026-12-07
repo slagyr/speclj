@@ -463,7 +463,7 @@ clj -T:build clean
 clj -M:test:cljs
 ```
 
-To run specs in Scittle (downloads a pinned `scittle.js` into `target/` on first run):
+To run specs in Scittle (downloads a pinned `scittle.js` into `~/.cache/speclj/` on first run):
 
 ```bash
 bb spec-scittle

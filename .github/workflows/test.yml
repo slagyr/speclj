@@ -59,5 +59,11 @@ jobs:
       - name: Run ClojureScript Tests
         run: clojure -M:test:cljs ci
 
+      - name: Cache scittle.js
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/speclj/scittle
+          key: scittle-${{ hashFiles('dev/speclj/dev/scittle.bb') }}
+
       - name: Run Scittle Tests
         run: bb spec-scittle
