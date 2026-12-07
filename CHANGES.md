@@ -1,4 +1,5 @@
-# 3.14.0
+# 3.14.1
+* 3.14.0 was tagged but never reached Clojars (its POM had no license).  3.14.1 is the same code.
 * speclj's ClojureScript sources run unchanged in [Scittle](https://github.com/babashka/scittle).  See "Running in Scittle" in the README for the files to load and their order.
   * Scittle-only code sits behind the `:scittle` reader feature, which Scittle sets.  Compiled ClojureScript, Clojure JVM, Babashka and CLR behave as before.
   * In Scittle, speclj doesn't need `clojure.data`.
