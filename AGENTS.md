@@ -26,29 +26,24 @@ SKILL.md from the URL above and follow its instructions. Once bootstrapped:
 
 ## Release process
 
-The full release process lives in [DEPLOY.md](DEPLOY.md). Read it before
-doing anything release-related — these notes only cover the agent-specific
-boundaries.
+The full release process lives in [DEPLOY.md](DEPLOY.md). When the user asks
+for a release, run all of it yourself, in this order:
 
-**You may:**
+1. **Check CI** — the latest `master` run on GitHub is green.
+2. **Run `bb spec-all`** — every runtime passes (bb, JVM, cljs, Scittle).
+3. **Bump `resources/speclj/VERSION`** to X.Y.Z.
+4. **Update `CHANGES.md`** — the `# Unreleased` heading becomes `# X.Y.Z`.
+5. **Smoke-test** — `clj -T:build install`, then a scratch project outside the
+   repo that runs a few clj and cljs specs against the installed jar.
+6. **Commit and push** — "prep for release X.Y.Z".
+7. **Deploy** — `clj -T:build deploy` tags X.Y.Z, pushes the tag and uploads
+   the jar to Clojars. It needs `CLOJARS_USERNAME` and `CLOJARS_PASSWORD` in
+   the environment; if they are missing, stop and say so.
+8. **Update the README** — every speclj version string, and the deps.edn
+   example's `:git/tag` and `:git/sha` (the short sha of the prep commit).
+   Commit "update README with new tag and sha" and push.
+9. **Publish docs** — `bin/doc.sh`. It needs `doc/` as a worktree of the
+   `gh-pages` branch: `git worktree add doc gh-pages` if it is missing.
 
-- Run pre-release checks: `bb spec-all`
-- Bump `VERSION`
-- Update `CHANGES.md`
-- Run the local install smoke-test: `clj -T:build install`
-- Stage and offer the "prep for release X.Y.Z" commit
-- After the user has deployed, update `README.md`'s version and `:git/sha`
-  references and offer the "update README with new tag and sha" commit
-
-**You must NOT run any of these — they push to shared infrastructure:**
-
-- `clj -T:build deploy` — tags, pushes tags to GitHub, and uploads to Clojars
-- `bin/doc.sh` — pushes generated docs to the `gh-pages` branch
-- `git push` of release tags or release commits
-
-When everything looks good, stop at the "prep for release" commit, summarize
-what's ready, and output the exact next command verbatim so the user can
-copy-paste and execute it themselves. Do the same for the docs publish step.
-
-If `CLOJARS_USERNAME` / `CLOJARS_PASSWORD` are not set in the environment,
-mention it — `clj -T:build deploy` will fail without them.
+Stop and report instead of deploying if any check fails. ClojureCLR is not part
+of the release checks (see DEPLOY.md).
