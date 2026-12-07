@@ -1,12 +1,13 @@
 (ns speclj.core
   "Speclj's API. It contains nothing but macros, so that it can be used
   in both Clojure and ClojureScript."
-  (:require [clojure.data]
+  (:require #?@(:scittle [] :default [[clojure.data]]) ; Scittle doesn't bundle clojure.data
             [clojure.string]
             [speclj.components]
             [speclj.config]
             [speclj.error]
-            #?(:cljs    [speclj.platform]
+            #?(:scittle [speclj.platform :refer [if-cljs try-catch-anything]]
+               :cljs    [speclj.platform]
                :default [speclj.platform :refer [if-cljs try-catch-anything]])
             [speclj.reporting]
             [speclj.results]
@@ -458,7 +459,8 @@
   `(let [coll1# ~coll1
          coll2# ~coll2]
      (if (map? coll1#)
-       (first (clojure.data/diff coll1# coll2#))
+       #?(:scittle (not-empty (into {} (remove (fn [[k# v#]] (and (contains? coll2# k#) (= v# (get coll2# k#)))) coll1#)))
+          :default (first (clojure.data/diff coll1# coll2#)))
        (loop [match-with# coll1# match-against# coll2# diff# []]
          (if (empty? match-with#)
            diff#

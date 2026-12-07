@@ -7,7 +7,25 @@
 
 (defn re? [obj] (instance? js/RegExp obj))
 
-(declare ^:dynamic *bound-by-should-invoke*)
+;; Compiled ClojureScript takes these macros from platform.clj.  Scittle can't
+;; load .clj files, so it uses these instead.  In Scittle there is no compiler,
+;; so the code is always ClojureScript.
+(defmacro if-cljs [then _else] then)
+
+(defmacro try-catch-anything
+  "Tries forms up until the last form, which is expected to be a `catch` form
+  without a type; `:default` is used."
+  [& forms]
+  (let [body         (butlast forms)
+        catch-form   (last forms)
+        [catch-sym binding & catch-forms] (if (sequential? catch-form) catch-form [nil nil nil])
+        catch-valid? (and (= 'catch catch-sym) (symbol? binding))]
+    (if catch-valid?
+      `(try ~@body (catch :default ~binding ~@catch-forms))
+      `(throw (ex-info "Invalid catch form" {:catch '~catch-form})))))
+
+;; nil rather than declare: in Scittle an unbound var is truthy.
+(def ^:dynamic *bound-by-should-invoke* nil)
 
 (defn bound-by-should-invoke? []
   *bound-by-should-invoke*)
@@ -42,8 +60,10 @@
 
 (set! *print-fn* (fn [thing] (.log js/console thing)))
 
+;; Compiled ClojureScript only.  Scittle has no JavaScript globals for its
+;; namespaces, so speclj.config resolves the var there instead.
 (defn dynamically-invoke [ns-name fn-name]
   (let [code (str (str/replace ns-name "-" "_") "." (str/replace fn-name "-" "_") "();")]
-    (js* "eval(~{code})")))
+    (js/eval code)))
 
-(defn get-name [ns] (.name ns))
+(defn get-name [ns] (ns-name ns))
