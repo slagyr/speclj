@@ -1,4 +1,4 @@
-# Unreleased
+# 3.14.0
 * speclj's ClojureScript sources run unchanged in [Scittle](https://github.com/babashka/scittle).  See "Running in Scittle" in the README for the files to load and their order.
   * Scittle-only code sits behind the `:scittle` reader feature, which Scittle sets.  Compiled ClojureScript, Clojure JVM, Babashka and CLR behave as before.
   * In Scittle, speclj doesn't need `clojure.data`.
