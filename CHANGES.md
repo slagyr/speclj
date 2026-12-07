@@ -1,3 +1,9 @@
+# Unreleased
+* speclj's ClojureScript sources run unchanged in [Scittle](https://github.com/babashka/scittle).  See "Running in Scittle" in the README for the files to load and their order.
+  * Scittle-only code sits behind the `:scittle` reader feature, which Scittle sets.  Compiled ClojureScript, Clojure JVM, Babashka and CLR behave as before.
+  * In Scittle, speclj doesn't need `clojure.data`.
+* Adds `bb spec-scittle`, which runs speclj's specs inside Scittle in headless Chrome.  It is part of `bb spec-all` and CI.
+
 # 3.13.1
 * Upgrades dependencies: GitHub Actions, deps.edn, puppeteer, and ClojureCLR
 * Removes versioneer from dependencies

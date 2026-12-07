@@ -1,5 +1,6 @@
 {
   "dependencies": {
-    "puppeteer": "^25.17.0"
+    "puppeteer": "^25.17.0",
+    "scittle": "0.8.33"
   }
 }

@@ -326,6 +326,57 @@ The command below will start a process that will watch the source files and run 
 $ bin/speclj path/to/compiled.js
 ```
 
+## Running in Scittle
+
+[Scittle](https://github.com/babashka/scittle) interprets ClojureScript in the browser with no build step.
+speclj's ClojureScript sources run in it unchanged.  They need Scittle 0.6.17 or later, which sets the
+`:scittle` reader feature that speclj's Scittle-only code is written behind (tested with 0.8.33).
+
+Serve speclj's files to the page.  They are in the speclj jar under `speclj/`, or in a checkout under
+`src/cljs/speclj/` and `src/cljc/speclj/`.  Load them in this order, then your specs, then arm the runner
+and run:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/scittle@0.8.33/dist/scittle.js"></script>
+<!-- speclj, in dependency order -->
+<script type="application/x-scittle" src="speclj/platform.cljs"></script>
+<script type="application/x-scittle" src="speclj/components.cljc"></script>
+<script type="application/x-scittle" src="speclj/results.cljc"></script>
+<script type="application/x-scittle" src="speclj/error.cljc"></script>
+<script type="application/x-scittle" src="speclj/stub.cljc"></script>
+<script type="application/x-scittle" src="speclj/config.cljc"></script>
+<script type="application/x-scittle" src="speclj/tags.cljc"></script>
+<script type="application/x-scittle" src="speclj/reporting.cljc"></script>
+<script type="application/x-scittle" src="speclj/line_filter.cljc"></script>
+<script type="application/x-scittle" src="speclj/running.cljc"></script>
+<script type="application/x-scittle" src="speclj/report/progress.cljc"></script>
+<script type="application/x-scittle" src="speclj/report/documentation.cljc"></script>
+<script type="application/x-scittle" src="speclj/report/silent.cljc"></script>
+<script type="application/x-scittle" src="speclj/run/standard.cljc"></script>
+<script type="application/x-scittle" src="speclj/core.cljc"></script>
+<!-- your specs -->
+<script type="application/x-scittle" src="sample/core_spec.cljs"></script>
+<script type="application/x-scittle">
+  (speclj.run.standard/arm)
+  (speclj.run.standard/run-specs :reporters ["documentation"])
+</script>
+```
+
+In Scittle, spec files `:require [speclj.core :refer [...]]` like any other namespace.
+The report goes to the browser console, and `run-specs` returns the number of failures.
+
+Things to know:
+
+* `run-specs` does nothing until `(speclj.run.standard/arm)` has been called.
+* Scittle's `clojure.core` functions are not vars, so `with-redefs`, and therefore `should-invoke`,
+  can't replace them.  Stub your own functions instead.
+* Failure locations name the script's URL.
+* speclj doesn't need `clojure.data` in Scittle.  When `should==` fails on two maps, the message lists
+  whole entries that differ rather than a nested diff.
+
+speclj's own Scittle run is `bb spec-scittle`.  It runs specs in headless Chrome
+(set `CHROME=/path/to/chrome` to choose one) and exits non-zero on any failure or Scittle error.
+
 ## Clojure CLR
 
 Install [Clojure CLR](https://github.com/clojure/clojure-clr) and [Clojure CLR CLI](https://github.com/clojure/clr.core.cli).
@@ -410,6 +461,12 @@ To make sure tests pass ClojureScript too, make sure you have npm:
 npm install
 clj -T:build clean
 clj -M:test:cljs 
+```
+
+To run specs in Scittle (needs `npm install` and Chrome):
+
+```bash
+bb spec-scittle
 ```
 
 To include in a local project

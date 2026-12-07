@@ -63,3 +63,6 @@ jobs:
         run: clojure -M:test:cljs ci
         env:
           PUPPETEER_DANGEROUS_NO_SANDBOX: 'true'
+
+      - name: Run Scittle Tests
+        run: bb spec-scittle
