@@ -1,6 +1,7 @@
 (ns speclj.dev.cljs
   (:require [cljs.build.api :as api]
-            [clojure.java.io :as io])
+            [clojure.java.io :as io]
+            [speclj.dev.chrome :as chrome])
   (:import (cljs.closure Compilable Inputs)))
 
 (def build-options
@@ -30,13 +31,11 @@
     "ci" :ci
     :development))
 
-(defn run-specs []
-  (let [process (.exec (Runtime/getRuntime) "node bin/speclj.js")
-        output  (.getInputStream process)
-        error   (.getErrorStream process)]
-    (io/copy output (System/out))
-    (io/copy error (System/err))
-    (System/exit (.waitFor process))))
+(defn run-specs
+  "Opens bin/specs.html in headless Chrome; ?run makes the page run the specs on load."
+  []
+  (let [page (.getAbsolutePath (io/file "bin/specs.html"))]
+    (System/exit (chrome/run-page "cljs" (str "file://" page "?run")))))
 
 (deftype Sources [build-options]
   Inputs

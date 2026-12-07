@@ -7,12 +7,9 @@
 .lein-repl-history
 .lsp
 .opencode/
-.specljs-timestamp
 .toolbox/
 doc
 examples/sample
-node_modules
-package-lock.json
 pom.xml*
 target
 .serena/

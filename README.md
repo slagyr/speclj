@@ -455,15 +455,15 @@ $ clj -T:build javac
 $ clj -M:test:spec
 ```
 
-To make sure tests pass ClojureScript too, make sure you have npm:
+The ClojureScript and Scittle specs run in headless Chrome (set `CHROME=/path/to/chrome` to pick one).
+Neither needs Node.
 
 ```bash
-npm install
 clj -T:build clean
-clj -M:test:cljs 
+clj -M:test:cljs
 ```
 
-To run specs in Scittle (needs `npm install` and Chrome):
+To run specs in Scittle (downloads a pinned `scittle.js` into `target/` on first run):
 
 ```bash
 bb spec-scittle

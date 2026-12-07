@@ -1,19 +1,28 @@
 (ns speclj.dev.scittle
   "Runs specs inside Scittle in headless Chrome.
 
-  Serves speclj's ClojureScript sources, Scittle (from node_modules) and the
-  spec files (at their paths in the project) on a free localhost port, builds
-  a page that loads them after `load-order`, opens it in headless Chrome and
-  reads the results the page mirrors into <pre id=\"out\">.  Exits 1 on any
-  failure, on any Scittle error, or if the run never finishes.
+  Serves speclj's ClojureScript sources, Scittle and the spec files (at their
+  paths in the project) on a free localhost port, builds a page that loads them
+  after `load-order`, opens it in headless Chrome and reads the results the page
+  mirrors into <pre id=\"out\"> (speclj.dev.chrome).  Exits 1 on any failure,
+  on any Scittle error, or if the run never finishes.
+
+  scittle.js is downloaded once from jsDelivr into target/scittle/ and checked
+  against `scittle-sha256`, so the run needs only Babashka and Chrome.
 
     bb spec-scittle                      # runs `default-specs`
     bb spec-scittle path/to/x_spec.cljc  # runs the given files instead
     CHROME=/path/to/chrome bb spec-scittle"
   (:require [babashka.fs :as fs]
-            [babashka.process :as p]
+            [babashka.http-client :as http-client]
             [clojure.string :as str]
-            [org.httpkit.server :as http]))
+            [org.httpkit.server :as http]
+            [speclj.dev.chrome :as chrome]))
+
+(def scittle-version "0.8.33")
+(def scittle-sha256 "e04a33ff90947057772f42e683314e9c9f8671ebb922398208b4ad1c76991373")
+(def scittle-url (str "https://cdn.jsdelivr.net/npm/scittle@" scittle-version "/dist/scittle.js"))
+(def scittle-dir (str "target/scittle/" scittle-version "/"))
 
 (def load-order
   "speclj's files, in the order a Scittle page must load them.
@@ -53,11 +62,6 @@
 
 (def source-dirs ["src/cljs/" "src/cljc/"])
 
-(def marker "SPECLJ-SCITTLE failures=")
-
-(def console-mirror
-  ;; Copies console output into #out so the runner can read it from the DOM.
-  "(function(){var o=document.getElementById('out');function w(p,a){o.textContent+=p+Array.prototype.join.call(a,' ')+'\\n'}var l=console.log,e=console.error;console.log=function(){w('',arguments);l.apply(console,arguments)};console.error=function(){w('ERROR: ',arguments);e.apply(console,arguments)};window.addEventListener('error',function(ev){w('UNCAUGHT: ',[ev.message])});window.addEventListener('unhandledrejection',function(ev){w('UNCAUGHT: ',[ev.reason])})})();")
 
 (defn- scittle-tag [src]
   (str "<script type=\"application/x-scittle\" src=\"" src "\"></script>"))
@@ -68,13 +72,13 @@
       ["<!doctype html>"
        "<html><head><meta charset=\"utf-8\"><title>speclj in Scittle</title></head><body>"
        "<pre id=\"out\"></pre>"
-       (str "<script>" console-mirror "</script>")
+       (str "<script>" chrome/console-mirror "</script>")
        "<script src=\"/scittle/scittle.js\"></script>"]
       (map #(scittle-tag (str "/src/" %)) load-order)
       (map #(scittle-tag (str "/" %)) specs)
       ["<script type=\"application/x-scittle\">"
        "(speclj.run.standard/arm)"
-       (str "(println (str \"" marker "\" (speclj.run.standard/run-specs :color true :reporters [\"documentation\"])))")
+       (str "(println (str \"" chrome/marker "\" (speclj.run.standard/run-specs :color true :reporters [\"documentation\"])))")
        "</script>"
        "</body></html>"])))
 
@@ -97,7 +101,7 @@
     (cond
       (= "/" uri) (text-response "text/html" (page specs))
       (str/starts-with? uri "/scittle/") (file-response (when-not (str/includes? uri "..")
-                                                          (str "node_modules/scittle/dist/" (subs uri 9))))
+                                                          (str scittle-dir (subs uri 9))))
       (str/starts-with? uri "/src/") (file-response (source-file (subs uri 5)))
       (contains? (set specs) (subs uri 1)) (file-response (subs uri 1))
       :else {:status 404 :body "Not found"})))
@@ -105,57 +109,36 @@
 (defn- free-port []
   (with-open [s (java.net.ServerSocket. 0)] (.getLocalPort s)))
 
-(defn- chrome []
-  (or (System/getenv "CHROME")
-      (first (filter fs/executable?
-                     ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-                      "/Applications/Chromium.app/Contents/MacOS/Chromium"]))
-      (some #(some-> (fs/which %) str) ["google-chrome" "google-chrome-stable" "chromium" "chromium-browser"])))
+(defn- sha256 [file]
+  (let [digest (java.security.MessageDigest/getInstance "SHA-256")]
+    (apply str (map #(format "%02x" %) (.digest digest (fs/read-all-bytes file))))))
 
-(defn- page-output [dom]
-  (when-let [[_ body] (re-find #"(?s)<pre id=\"out\">(.*?)</pre>" dom)]
-    (-> body (str/replace "&lt;" "<") (str/replace "&gt;" ">") (str/replace "&quot;" "\"")
-        (str/replace "&#39;" "'") (str/replace "&amp;" "&"))))
-
-(defn- dump-dom [chrome url]
-  (let [profile (str (fs/create-temp-dir {:prefix "speclj-scittle-"}))]
-    (try
-      (p/shell {:out :string :err :string :continue true}
-               chrome "--headless=new" "--disable-gpu" "--no-sandbox" "--no-first-run"
-               "--mute-audio" (str "--user-data-dir=" profile)
-               "--virtual-time-budget=30000" "--dump-dom" url)
-      (finally (fs/delete-tree profile)))))
+(defn ensure-scittle
+  "Downloads scittle.js into scittle-dir unless it is there.  Returns nil, or why it failed."
+  []
+  (let [file (str scittle-dir "scittle.js")]
+    (when-not (fs/exists? file)
+      (try
+        (let [{:keys [status body]} (http-client/get scittle-url {:as :bytes :throw false})
+              tmp (str file ".download")]
+          (if (not= 200 status)
+            (str "downloading " scittle-url " gave HTTP " status)
+            (do (fs/create-dirs scittle-dir)
+                (fs/write-bytes tmp body)
+                (if (= scittle-sha256 (sha256 tmp))
+                  (do (fs/move tmp file {:replace-existing true}) nil)
+                  (do (fs/delete tmp) (str scittle-url " does not match its expected SHA-256"))))))
+        (catch Exception e (str "downloading " scittle-url " failed: " (ex-message e)))))))
 
 (defn run
   "Runs the specs and returns the exit code."
   [specs]
-  (let [chrome (chrome)]
-    (cond
-      (nil? chrome)
-      (do (println "spec-scittle: no Chrome found; set CHROME=/path/to/chrome") 1)
-
-      (not (fs/exists? "node_modules/scittle/dist/scittle.js"))
-      (do (println "spec-scittle: node_modules/scittle is missing; run `npm install`") 1)
-
-      :else
-      (let [port   (free-port)
-            stop   (http/run-server (handler specs) {:ip "127.0.0.1" :port port})
-            result (try (dump-dom chrome (str "http://127.0.0.1:" port "/"))
-                        (finally (stop)))
-            out    (or (page-output (:out result)) "")
-            [_ failures] (re-find (re-pattern (str marker "(\\d+)")) out)]
-        (println (str/trim (str/replace out (re-pattern (str marker "\\d+")) "")))
-        (cond
-          (nil? failures)
-          (do (println "\nspec-scittle: the run did not finish. Chrome said:")
-              (println (str/trim (:err result)))
-              1)
-
-          (re-find #"(?m)^(UNCAUGHT|ERROR): " out)
-          (do (println "\nspec-scittle: Scittle reported an error.") 1)
-
-          (pos? (parse-long failures)) 1
-          :else 0)))))
+  (if-let [problem (ensure-scittle)]
+    (do (println (str "spec-scittle: " problem)) 1)
+    (let [port (free-port)
+          stop (http/run-server (handler specs) {:ip "127.0.0.1" :port port})]
+      (try (chrome/run-page "spec-scittle" (str "http://127.0.0.1:" port "/"))
+           (finally (stop))))))
 
 (defn -main [& args]
   (System/exit (run (or (seq args) default-specs))))
