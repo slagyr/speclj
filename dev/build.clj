@@ -30,7 +30,21 @@
   (b/write-pom {:basis     basis
                 :class-dir class-dir
                 :lib       lib
-                :version   version}))
+                :version   version
+                ;; Clojars refuses a POM without a license.  Spelled out here rather than read
+                ;; from an untracked ./pom.xml, which write-pom would otherwise pick up.
+                :src-pom   :none
+                :scm       {:url                 "https://github.com/slagyr/speclj"
+                            :connection          "scm:git:git://github.com/slagyr/speclj.git"
+                            :developerConnection "scm:git:ssh://git@github.com/slagyr/speclj.git"
+                            :tag                 version}
+                :pom-data  [[:description "speclj: Pronounced 'speckle', is a Behavior Driven Development framework for Clojure."]
+                            [:url "https://github.com/slagyr/speclj"]
+                            [:licenses
+                             [:license
+                              [:name "The MIT License"]
+                              [:url "https://github.com/slagyr/speclj/blob/master/LICENSE"]
+                              [:distribution "repo"]]]]}))
 
 (defn javac [_]
   (println "compiling java")
