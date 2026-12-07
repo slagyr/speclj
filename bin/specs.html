@@ -3,6 +3,8 @@
 <head>
   <meta charset="iso-8859-1" content="text/html" http-equiv="Content-Type"/>
   <title>Speclj Specs</title>
+  <!-- Copies console output into #out, where the headless run reads it (a copy of speclj.dev.chrome/console-mirror). -->
+  <script type="text/javascript">(function(){var b='';function f(){var o=document.getElementById('out');if(o&&b){o.textContent+=b;b=''}}function w(p,a){b+=p+Array.prototype.join.call(a,' ')+'\n';f()}document.addEventListener('DOMContentLoaded',f);var l=console.log,e=console.error;console.log=function(){w('',arguments);l.apply(console,arguments)};console.error=function(){w('ERROR: ',arguments);e.apply(console,arguments)};window.addEventListener('error',function(ev){w('UNCAUGHT: ',[ev.message])});window.addEventListener('unhandledrejection',function(ev){w('UNCAUGHT: ',[ev.reason])})})();</script>
   <!--<script src="../js/es5-shim.js" type="text/javascript"></script>-->
   <script src="../target/cljs/goog/base.js" type="text/javascript"></script>
   <script src="../target/specs.js" type="text/javascript"></script>
@@ -31,20 +33,24 @@
       return runSpecsConfigured(false, "documentation")
     }
 
-    runSpecsFiltered = function (affectedSpecs) {
-      if (affectedSpecs != null) {
-        console.log("Only running affected specs:")
-        var runner = speclj.config.active_runner()
-        speclj.running.filter_descriptions(runner, affectedSpecs)
-        speclj.running.get_descriptions(runner)
-          .forEach((description) =>
-            console.log("  ", description.ns))
-      }
-      return runSpecsConfigured(true, "documentation")
+    // Opened as specs.html?run (bin/specs.html in headless Chrome, from speclj.dev.cljs),
+    // run the specs on load and end with the failure count.
+    if (location.search.indexOf("run") >= 0) {
+      window.addEventListener("load", function () {
+        var failures
+        try {
+          failures = runSpecsConfigured(true, "documentation")
+        } catch (e) {
+          console.error(e)
+          failures = 1
+        }
+        console.log("SPECLJ failures=" + failures)
+      })
     }
   </script>
 </head>
 <body>
+<pre id="out"></pre>
 <h3 style="margin: 1em">Speclj CLJS Specs</h3>
 
 <p style="margin: 1em; width: 400px;">

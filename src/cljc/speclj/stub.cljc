@@ -1,6 +1,7 @@
 (ns speclj.stub)
 
-(declare ^:dynamic *stubbed-invocations*)
+;; In Scittle an unbound var is truthy, so it gets an explicit nil.
+#?(:scittle (def ^:dynamic *stubbed-invocations* nil) :default (declare ^:dynamic *stubbed-invocations*))
 
 (defn- check-recording []
   (when-not #?(:cljs    *stubbed-invocations*

@@ -2,11 +2,27 @@
   (:require [clojure.string :as str]
             [speclj.platform :as platform]))
 
-(declare ^:dynamic *parent-description*)
-(declare ^:dynamic *profile?*)
+;; These are declared but left unbound; code checks whether they are bound.
+;; In Scittle an unbound var is truthy, so there they get an explicit nil.
+#?(:scittle
+   (do (def ^:dynamic *parent-description* nil)
+       (def ^:dynamic *profile?* nil)
+       (def ^:dynamic *reporter-names* nil)
+       (def ^:dynamic *reporters* nil)
+       (def ^:dynamic *runner* nil)
+       (def ^:dynamic *runner-name* nil)
+       (def ^:dynamic *specs* nil)
+       (def ^:dynamic *sources* nil))
+   :default
+   (do (declare ^:dynamic *parent-description*)
+       (declare ^:dynamic *profile?*)
+       (declare ^:dynamic *reporter-names*)
+       (declare ^:dynamic *reporters*)
+       (declare ^:dynamic *runner*)
+       (declare ^:dynamic *runner-name*)
+       (declare ^:dynamic *specs*)
+       (declare ^:dynamic *sources*)))
 
-(declare ^:dynamic *reporter-names*)
-(declare ^:dynamic *reporters*)
 (def default-reporters (atom nil))
 
 (defn active-reporters []
@@ -16,8 +32,6 @@
       reporters
       (throw (new #?(:cljs js/Error :default Exception) "*reporters* is unbound and no default value has been provided")))))
 
-(declare ^:dynamic *runner*)
-(declare ^:dynamic *runner-name*)
 (def default-runner (atom nil))
 (def default-runner-fn (atom nil))
 
@@ -29,8 +43,6 @@
       (throw (new #?(:cljs js/Error :default Exception)
                   "*runner* is unbound and no default value has been provided")))))
 
-(declare ^:dynamic *specs*)
-(declare ^:dynamic *sources*)
 (def ^:dynamic *omit-pending?* false)
 (def ^:dynamic *color?* false)
 (def ^:dynamic *full-stack-trace?* false)
@@ -59,15 +71,21 @@
            config-vars     (apply dissoc all-vars non-config-keys)]
        (reduce #(assoc %1 %2 (deref %2)) {} (vals config-vars)))))
 
+(defn- invoke-by-name [ns-name fn-name]
+  ;; Scittle's namespaces are not JavaScript globals, so resolve the var.
+  ;; Compiled ClojureScript can't resolve a symbol built at runtime.
+  #?(:scittle ((resolve (symbol ns-name fn-name)))
+     :default (platform/dynamically-invoke ns-name fn-name)))
+
 (defn load-runner [name]
   (try
-    (platform/dynamically-invoke (str "speclj.run." name) (str "new-" name "-runner"))
+    (invoke-by-name (str "speclj.run." name) (str "new-" name "-runner"))
     (catch #?(:cljs :default :default Exception) e
       (throw (new #?(:cljs js/Error :default Exception) (str "Failed to load runner: " name) e)))))
 
 (defn- load-reporter-by-name [name]
   (try
-    (platform/dynamically-invoke (str "speclj.report." name) (str "new-" name "-reporter"))
+    (invoke-by-name (str "speclj.report." name) (str "new-" name "-reporter"))
     (catch #?(:cljs :default :default Exception) e
       (throw (new #?(:cljs js/Error :default Exception) (str "Failed to load reporter: " name) e)))))
 

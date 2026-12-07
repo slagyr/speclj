@@ -3,7 +3,17 @@
 (defprotocol SpecComponent
   (install [this description]))
 
-#?(:cljs
+#?(:scittle
+   ;; Scittle can't name built-in types such as EmptyList, so test for them.
+   (extend-protocol SpecComponent
+     nil
+     (install [_this _description] (throw (ex-info (str "Oops!  It looks like you tried to add 'nil' to a spec.  That's probably not what you wanted.") {})))
+     default
+     (install [this description]
+       (when (or (seq? this) (vector? this))
+         (doseq [component (seq this)] (install component description)))))
+
+   :cljs
    (extend-protocol SpecComponent
      LazySeq
      (install [this description] (doseq [component (seq this)] (install component description)))
@@ -45,7 +55,8 @@
 (defn is-description? [component]
   (instance? Description component))
 
-(declare ^:dynamic *assertions*)
+;; In Scittle an unbound var is truthy, so it gets an explicit nil.
+#?(:scittle (def ^:dynamic *assertions* nil) :default (declare ^:dynamic *assertions*))
 (defn inc-assertions! [] (swap! *assertions* inc))
 
 (def ^:dynamic *source-loc* nil)

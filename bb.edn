@@ -9,7 +9,10 @@
                                       "-s" "src/cljc"
                                       "-s" "src/clj"
                                       *command-line-args*)}
-         spec-all     {:doc  "Runs the full spec suite on Babashka, Clojure JVM, and ClojureScript"
+         spec-scittle {:doc      "Runs specs inside Scittle in headless Chrome (CHROME=<path> to choose a browser)"
+                       :requires ([speclj.dev.scittle :as scittle])
+                       :task     (apply scittle/-main *command-line-args*)}
+         spec-all     {:doc  "Runs the full spec suite on Babashka, Clojure JVM, ClojureScript and Scittle"
                        :task (let [run-suite (fn [label cmd]
                                                (println (str "=== " label " ==="))
                                                (let [{:keys [exit]} (shell {:continue true} cmd)]
@@ -18,7 +21,8 @@
                                                  (zero? exit)))
                                    results   [(run-suite "Babashka"     "bb spec")
                                               (run-suite "Clojure JVM"  "clojure -M:test:spec")
-                                              (run-suite "ClojureScript" "clojure -M:test:cljs")]]
+                                              (run-suite "ClojureScript" "clojure -M:test:cljs")
+                                              (run-suite "Scittle"       "bb spec-scittle")]]
                                (when (some false? results)
                                  (System/exit 1)))}
          install-clj  {:doc  "Installs Clojure"
