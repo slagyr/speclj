@@ -74,7 +74,7 @@
       (map #(scittle-tag (str "/" %)) specs)
       ["<script type=\"application/x-scittle\">"
        "(speclj.run.standard/arm)"
-       (str "(println (str \"" marker "\" (speclj.run.standard/run-specs :color false :reporters [\"documentation\"])))")
+       (str "(println (str \"" marker "\" (speclj.run.standard/run-specs :color true :reporters [\"documentation\"])))")
        "</script>"
        "</body></html>"])))
 
